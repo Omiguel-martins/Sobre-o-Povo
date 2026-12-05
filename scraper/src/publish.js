@@ -4,7 +4,7 @@ import axios from 'axios';
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY; // Service Key (não a anon key)
 const STORAGE_BUCKET = 'imagens-noticias';
-const DEFAULT_COVER_IMAGE = 'https://sobreopovo.com.br/assets/logosemfundo.png';
+const DEFAULT_COVER_IMAGE = 'https://www.sobreopovo.com.br/assets/logosemfundo.png';
 
 // ─────────────────────────────────────────────
 // Inicializa o cliente Supabase (Service Role)
@@ -218,6 +218,25 @@ export async function publishArticles(rewrittenArticles, dryRun = false) {
       await insertArticle(supabase, article, publicImageUrl);
       console.log(`  ✅ Publicado com sucesso! Slug: ${article.slug}`);
       stats.published++;
+
+      // 4. Notifica o portal Next.js para revalidar cache ISR e Sitemap Google News na hora (se configurado)
+      const revalidateSecret = process.env.REVALIDATE_SECRET;
+      const siteUrl = (process.env.SITE_URL || 'https://www.sobreopovo.com.br').replace(/\/$/, '');
+      if (revalidateSecret) {
+        try {
+          await axios.post(
+            `${siteUrl}/api/revalidate`,
+            { slug: article.slug, category: article.category },
+            {
+              headers: { 'x-revalidate-secret': revalidateSecret },
+              timeout: 8000,
+            }
+          );
+          console.log(`  🔄 Cache ISR e Google News Sitemap revalidados para: /noticia/${article.slug}`);
+        } catch (revErr) {
+          console.warn(`  ⚠️ Aviso: Revalidação sob demanda ignorada (${revErr.message}). O ISR atualizará automaticamente em até 60s.`);
+        }
+      }
     } catch (err) {
       console.error(`  ❌ Erro ao publicar "${article.title}": ${err.message}`);
       stats.errors++;

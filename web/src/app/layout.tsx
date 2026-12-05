@@ -1,0 +1,201 @@
+import type { Metadata } from "next";
+import Script from "next/script";
+import { Inter, Lora, Montserrat } from "next/font/google";
+import "./portal.css";
+import "./globals.css";
+
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
+import StickyMobileBanner from "@/components/StickyMobileBanner";
+import LegacyHashRedirect from "@/components/LegacyHashRedirect";
+import { getActiveAnuncios } from "@/lib/data";
+import { DEFAULT_ABSOLUTE_LOGO, SITE_URL } from "@/lib/categories";
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const lora = Lora({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-lora",
+  display: "swap",
+});
+
+const montserrat = Montserrat({
+  subsets: ["latin"],
+  weight: ["700", "800", "900"],
+  variable: "--font-montserrat",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default:
+      "Sobre o Povo Mato Grosso: Notícias de Cuiabá, Rondonópolis e Região",
+    template: "%s | Sobre o Povo",
+  },
+  description:
+    "Últimas notícias de Cuiabá, Várzea Grande, Rondonópolis e todo o estado de Mato Grosso. Cobertura em tempo real de política, economia, cidades, polícia e cultura.",
+  keywords: [
+    "portal de notícias mt",
+    "notícias de mato grosso",
+    "cuiabá notícias",
+    "rondonópolis notícias",
+    "várzea grande",
+    "jornalismo regional mt",
+    "sobre o povo",
+  ],
+  authors: [{ name: "Redação Sobre o Povo", url: SITE_URL }],
+  publisher: "Sobre o Povo",
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    url: SITE_URL,
+    siteName: "Sobre o Povo",
+    title:
+      "Sobre o Povo Mato Grosso: Notícias de Cuiabá, Rondonópolis e Região",
+    description:
+      "Últimas notícias de Cuiabá e todo o estado de Mato Grosso: cotidiano, cidades, política, economia e cultura.",
+    images: [
+      {
+        url: DEFAULT_ABSOLUTE_LOGO,
+        width: 512,
+        height: 512,
+        alt: "Sobre o Povo Mato Grosso",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title:
+      "Sobre o Povo Mato Grosso: Notícias de Cuiabá, Rondonópolis e Região",
+    description:
+      "Últimas notícias de Cuiabá e todo o estado de Mato Grosso: cotidiano, cidades, política, economia e cultura.",
+    images: [DEFAULT_ABSOLUTE_LOGO],
+  },
+  icons: {
+    icon: "/assets/logosemfundo.png",
+    apple: "/assets/logosemfundo.png",
+  },
+};
+
+const themeInitScript = `
+(function() {
+  try {
+    var saved = localStorage.getItem('theme');
+    var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var theme = saved === 'dark' || (!saved && prefersDark) ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+  } catch (e) {}
+})();
+`;
+
+export default async function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  const ads = await getActiveAnuncios();
+
+  const orgJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "NewsMediaOrganization",
+        "@id": `${SITE_URL}/#organization`,
+        name: "Sobre o Povo",
+        alternateName: "Sobre o Povo Mato Grosso",
+        url: SITE_URL,
+        logo: {
+          "@type": "ImageObject",
+          url: DEFAULT_ABSOLUTE_LOGO,
+        },
+        description:
+          "Portal de notícias regional de Mato Grosso com cobertura de cidades, política, economia, cultura e cotidiano.",
+        sameAs: [
+          "https://www.facebook.com/sobreopovomt",
+          "https://www.instagram.com/sobreopovomt",
+        ],
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${SITE_URL}/#website`,
+        url: SITE_URL,
+        name: "Sobre o Povo",
+        inLanguage: "pt-BR",
+        publisher: {
+          "@id": `${SITE_URL}/#organization`,
+        },
+        potentialAction: {
+          "@type": "SearchAction",
+          target: {
+            "@type": "EntryPoint",
+            urlTemplate: `${SITE_URL}/busca?q={search_term_string}`,
+          },
+          "query-input": "required name=search_term_string",
+        },
+      },
+    ],
+  };
+
+  return (
+    <html
+      lang="pt-BR"
+      suppressHydrationWarning
+      className={`${inter.variable} ${lora.variable} ${montserrat.variable}`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
+        />
+      </head>
+      <body>
+        {/* Google Analytics GA4 */}
+        <Script
+          src="https://www.googletagmanager.com/gtag/js?id=G-RB6KX48ZEV"
+          strategy="afterInteractive"
+        />
+        <Script id="ga4-init" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', 'G-RB6KX48ZEV');
+          `}
+        </Script>
+
+        <LegacyHashRedirect />
+        <Header />
+
+        <main className="container main-content" id="main-content">
+          {children}
+        </main>
+
+        <Footer />
+        <StickyMobileBanner ads={ads.stickyMobile} />
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,174 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import AdSpace from "@/components/AdSpace";
+import {
+  FeaturedCard,
+  NewsCard,
+  SidebarLatest,
+} from "@/components/NewsCards";
+import {
+  CATEGORIES,
+  DEFAULT_ABSOLUTE_LOGO,
+  SITE_URL,
+  getCategoryBySlug,
+} from "@/lib/categories";
+import {
+  getActiveAnuncios,
+  getLatestNoticias,
+  getNoticiasByCategory,
+} from "@/lib/data";
+
+export const revalidate = 60;
+export const dynamicParams = true;
+
+export function generateStaticParams() {
+  return CATEGORIES.map((c) => ({ slug: c.slug }));
+}
+
+interface CategoryPageProps {
+  params: Promise<{ slug: string }>;
+}
+
+export async function generateMetadata({
+  params,
+}: CategoryPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const cat = getCategoryBySlug(slug);
+  if (!cat) {
+    return { title: "Editoria não encontrada" };
+  }
+
+  const canonicalUrl = `${SITE_URL}/categoria/${cat.slug}`;
+  const pageTitle = `${cat.name}: Últimas Notícias de Mato Grosso`;
+
+  return {
+    title: pageTitle,
+    description: cat.description,
+    alternates: {
+      canonical: `/categoria/${cat.slug}`,
+    },
+    openGraph: {
+      type: "website",
+      locale: "pt_BR",
+      url: canonicalUrl,
+      title: `${pageTitle} | Sobre o Povo`,
+      description: cat.description,
+      images: [DEFAULT_ABSOLUTE_LOGO],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${pageTitle} | Sobre o Povo`,
+      description: cat.description,
+      images: [DEFAULT_ABSOLUTE_LOGO],
+    },
+  };
+}
+
+export default async function CategoryPage({ params }: CategoryPageProps) {
+  const { slug } = await params;
+  const cat = getCategoryBySlug(slug);
+  if (!cat) {
+    notFound();
+  }
+
+  const [categoryNoticias, latestAll, ads] = await Promise.all([
+    getNoticiasByCategory(cat.name, 30),
+    getLatestNoticias(6),
+    getActiveAnuncios(),
+  ]);
+
+  const featured = categoryNoticias.length > 0 ? categoryNoticias[0] : null;
+  const remaining = categoryNoticias.slice(1);
+  const canonicalUrl = `${SITE_URL}/categoria/${cat.slug}`;
+
+  const collectionJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": canonicalUrl,
+        url: canonicalUrl,
+        name: `${cat.name} | Sobre o Povo`,
+        description: cat.description,
+        inLanguage: "pt-BR",
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Início",
+            item: SITE_URL,
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: cat.name,
+            item: canonicalUrl,
+          },
+        ],
+      },
+    ],
+  };
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
+      />
+
+      <nav className="breadcrumbs-nav" aria-label="Breadcrumb">
+        <Link href="/">Início</Link>
+        <span className="breadcrumbs-sep">/</span>
+        <span>{cat.name}</span>
+      </nav>
+
+      <div className="filter-info-bar">
+        <h1 className="filter-title" style={{ fontSize: "1.15rem", margin: 0 }}>
+          Editoria: <span>{cat.name}</span>
+        </h1>
+        <Link href="/" className="clear-filter-btn">
+          Ver Todas as Editorias
+        </Link>
+      </div>
+
+      <AdSpace slot="megaTopo" ads={ads.megaTopo} />
+
+      <div className="home-layout fade-in">
+        <div className="main-feed-column">
+          {!featured ? (
+            <div className="error-state">
+              <h2 className="error-title">Nenhuma Notícia Publicada Hoje</h2>
+              <p className="error-message">
+                Ainda não há reportagens publicadas hoje na editoria{" "}
+                <strong>{cat.name}</strong>. Confira nossas outras seções ou
+                volte em breve!
+              </p>
+            </div>
+          ) : (
+            <>
+              <FeaturedCard featured={featured} />
+              <AdSpace slot="intermediario" ads={ads.intermediario} />
+              {remaining.length > 0 && (
+                <div className="news-feed-grid">
+                  {remaining.map((noticia) => (
+                    <NewsCard key={noticia.id} noticia={noticia} />
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        <aside className="sidebar">
+          <AdSpace slot="quadradoLateral" ads={ads.quadradoLateral} />
+          <SidebarLatest noticias={latestAll} />
+          <AdSpace slot="arranhaceu" ads={ads.arranhaceu} />
+        </aside>
+      </div>
+    </>
+  );
+}

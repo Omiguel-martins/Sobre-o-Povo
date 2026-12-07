@@ -6,20 +6,20 @@
   --font-ui: var(--font-inter), sans-serif;
 }
 
-/* Reserva de espaço mínima para evitar Cumulative Layout Shift (CLS) nos anúncios */
-.ad-mega-banner-topo {
+/* Reserva de espaço mínima nos placeholders para evitar CLS, permitindo autoajuste livre quando há mídia ativa */
+.ad-mega-banner-topo:not(.ad-space-active-media) {
   min-height: 120px;
 }
 
-.ad-full-banner-intermediario {
+.ad-full-banner-intermediario:not(.ad-space-active-media) {
   min-height: 90px;
 }
 
-.ad-banner-square {
+.ad-banner-square:not(.ad-space-active-media) {
   min-height: 250px;
 }
 
-.ad-banner-skyscraper {
+.ad-banner-skyscraper:not(.ad-space-active-media) {
   min-height: 300px;
 }
 

@@ -2261,14 +2261,35 @@ textarea.form-control {
 }
 
 /* ==========================================================================
-   ESTILOS PARA BANNERS COM MÍDIA ATIVA (IMAGEM OU VÍDEO)
+   ESTILOS PARA BANNERS COM MÍDIA ATIVA (AUTOAJUSTE SEM CORTES EM TODOS OS SLOTS)
    ========================================================================== */
 
 .ad-space-box.ad-space-active-media {
-  padding: 0;
+  padding: 0 !important;
+  border-width: 1px;
   border-style: solid;
   cursor: pointer;
   background-image: none;
+  height: auto !important;
+  min-height: 0 !important;
+  aspect-ratio: auto !important;
+  display: block;
+}
+
+.ad-mega-banner-topo.ad-space-active-media {
+  width: 100%;
+  max-width: 970px;
+}
+
+.ad-full-banner-intermediario.ad-space-active-media {
+  width: 100%;
+  max-width: 100%;
+}
+
+.ad-banner-square.ad-space-active-media,
+.ad-banner-skyscraper.ad-space-active-media {
+  width: 100%;
+  max-width: 320px;
 }
 
 .ad-space-box.ad-space-active-media::before {
@@ -2293,9 +2314,30 @@ textarea.form-control {
 
 .ad-media-video, .ad-media-image {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: auto;
+  object-fit: contain;
   display: block;
+  margin: 0 auto;
+}
+
+.ad-mega-banner-topo.ad-space-active-media .ad-media-video,
+.ad-mega-banner-topo.ad-space-active-media .ad-media-image {
+  max-height: 340px;
+}
+
+.ad-full-banner-intermediario.ad-space-active-media .ad-media-video,
+.ad-full-banner-intermediario.ad-space-active-media .ad-media-image {
+  max-height: 300px;
+}
+
+.ad-banner-square.ad-space-active-media .ad-media-video,
+.ad-banner-square.ad-space-active-media .ad-media-image {
+  max-height: 460px;
+}
+
+.ad-banner-skyscraper.ad-space-active-media .ad-media-video,
+.ad-banner-skyscraper.ad-space-active-media .ad-media-image {
+  max-height: 760px;
 }
 
 .ad-media-overlay {
@@ -2335,44 +2377,46 @@ textarea.form-control {
   transform: scale(1);
 }
 
-/* Garante o ajuste responsivo de altura em modo ativo no celular */
+/* Garante autoajuste proporcional sem cortes também no celular */
 @media (max-width: 768px) {
-  .ad-mega-banner-topo.ad-space-active-media {
-    aspect-ratio: 970 / 150;
-    height: auto;
-  }
-  .ad-full-banner-intermediario.ad-space-active-media {
-    aspect-ratio: 728 / 90;
-    height: auto;
-  }
-  .ad-banner-square.ad-space-active-media {
-    aspect-ratio: 300 / 250;
-    height: auto;
-  }
+  .ad-mega-banner-topo.ad-space-active-media,
+  .ad-full-banner-intermediario.ad-space-active-media,
+  .ad-banner-square.ad-space-active-media,
   .ad-banner-skyscraper.ad-space-active-media {
-    aspect-ratio: 300 / 600;
-    height: auto;
-    max-height: 450px; /* Reduz altura excessiva no mobile */
+    width: 100%;
+    max-width: 100%;
+    height: auto !important;
+    aspect-ratio: auto !important;
+  }
+
+  .ad-banner-skyscraper.ad-space-active-media .ad-media-video,
+  .ad-banner-skyscraper.ad-space-active-media .ad-media-image {
+    max-height: 560px;
   }
 }
 
 /* ==========================================================================
-   ENGINE DE CARROSSEL DE ANÚNCIOS MULTI-BANNERS
+   ENGINE DE CARROSSEL DE ANÚNCIOS MULTI-BANNERS (GRID STACK AUTOAJUSTÁVEL)
    ========================================================================== */
 .ad-carousel-wrapper {
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
   width: 100%;
-  height: 100%;
+  height: auto;
   overflow: hidden;
   border-radius: var(--radius-card, 12px);
 }
 
 .ad-carousel-slide {
-  position: absolute;
-  top: 0;
-  left: 0;
+  grid-area: 1 / 1 / 2 / 2;
+  position: relative;
   width: 100%;
-  height: 100%;
+  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   opacity: 0;
   pointer-events: none;
   z-index: 1;
@@ -2637,11 +2681,20 @@ textarea.form-control {
     padding-right: 18px;
   }
 
+  .sticky-mobile-ad-link.sticky-mobile-ad-active {
+    justify-content: center;
+    padding-right: 0;
+  }
+
   .sticky-mobile-ad-img {
-    max-height: 48px;
-    width: auto;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: 84px;
     border-radius: 4px;
     object-fit: contain;
+    display: block;
+    margin: 0 auto;
   }
 
   .sticky-mobile-placeholder-text {

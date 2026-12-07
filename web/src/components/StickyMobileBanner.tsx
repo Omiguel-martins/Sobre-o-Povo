@@ -14,6 +14,8 @@ export default function StickyMobileBanner({ ads }: StickyMobileBannerProps) {
   const [hidden, setHidden] = useState(false);
   const [mounted, setMounted] = useState(false);
 
+  const [currentIdx, setCurrentIdx] = useState(0);
+
   useEffect(() => {
     setMounted(true);
     if (sessionStorage.getItem("hideStickyMobileAd") === "true") {
@@ -21,10 +23,17 @@ export default function StickyMobileBanner({ ads }: StickyMobileBannerProps) {
     }
   }, []);
 
+  useEffect(() => {
+    if (!ads || ads.length <= 1) return;
+    const timer = setInterval(() => {
+      setCurrentIdx((prev) => (prev + 1) % ads.length);
+    }, 5500);
+    return () => clearInterval(timer);
+  }, [ads]);
+
   if (!mounted || hidden) return null;
 
-  const ad = ads && ads.length > 0 ? ads[0] : null;
-  const linkUrl = ad?.link || MOBILE_WHATSAPP_URL;
+  const hasAds = Boolean(ads && ads.length > 0);
 
   function handleClose(e: React.MouseEvent) {
     e.preventDefault();
@@ -46,31 +55,37 @@ export default function StickyMobileBanner({ ads }: StickyMobileBannerProps) {
           ✕
         </button>
 
-        {ad ? (
-          <a
-            href={linkUrl}
-            target="_blank"
-            rel="sponsored noopener noreferrer"
-            className="sticky-mobile-ad-link"
-          >
-            {ad.type === "video" ? (
-              <video
-                className="sticky-mobile-ad-img"
-                src={ad.url}
-                autoPlay
-                loop
-                muted
-                playsInline
-              />
-            ) : (
-              <img
-                className="sticky-mobile-ad-img"
-                src={ad.url}
-                alt={ad.title || "Anúncio Mobile"}
-              />
-            )}
-            <span className="sticky-mobile-placeholder-btn">💬 Toque Aqui</span>
-          </a>
+        {hasAds ? (
+          ads.map((ad, idx) => {
+            const isActive = idx === currentIdx % ads.length;
+            return (
+              <a
+                key={ad.id}
+                href={ad.link || MOBILE_WHATSAPP_URL}
+                target="_blank"
+                rel="sponsored noopener noreferrer"
+                className="sticky-mobile-ad-link sticky-mobile-ad-active"
+                style={{ display: isActive ? "flex" : "none" }}
+              >
+                {ad.type === "video" ? (
+                  <video
+                    className="sticky-mobile-ad-img"
+                    src={ad.url}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                  />
+                ) : (
+                  <img
+                    className="sticky-mobile-ad-img"
+                    src={ad.url}
+                    alt={ad.title || "Anúncio Mobile"}
+                  />
+                )}
+              </a>
+            );
+          })
         ) : (
           <a
             href={MOBILE_WHATSAPP_URL}

@@ -28,11 +28,11 @@ interface RawAnuncio {
 }
 
 const SLOT_LABELS: Record<AdSlotName, string> = {
-  megaTopo: "Mega Banner Topo (970x250)",
-  intermediario: "Full Banner Intermediário (728x90)",
-  quadradoLateral: "Banner Quadrado Lateral (300x250)",
-  arranhaceu: "Banner Arranha-céu Lateral (300x600)",
-  stickyMobile: "Banner Fixo Rodapé Mobile (320x50)",
+  megaTopo: "Mega Banner Topo (Autoajustável — ref. 970x250 / 728x90)",
+  intermediario: "Full Banner Intermediário (Autoajustável — ref. 728x90)",
+  quadradoLateral: "Banner Quadrado Lateral (Autoajustável — ref. 300x250 / 1:1)",
+  arranhaceu: "Banner Arranha-céu Lateral (Autoajustável — ref. 300x600 / 9:16)",
+  stickyMobile: "Banner Fixo Rodapé Mobile (Autoajustável — ref. 320x50 / 728x90)",
 };
 
 const SLOT_LIST: AdSlotName[] = [

@@ -17,6 +17,7 @@ import {
   getLatestNoticias,
   getNoticiaBySlug,
 } from "@/lib/data";
+import { analyzeArticleSeo } from "@/lib/seo-keywords";
 
 export const revalidate = 60;
 export const dynamicParams = true;
@@ -45,10 +46,12 @@ export async function generateMetadata({
   const canonicalUrl = `${SITE_URL}/noticia/${article.slug}`;
   const ogImage = getAbsoluteImageUrl(article.image);
   const publishedIso = new Date(article.date).toISOString();
+  const seo = analyzeArticleSeo(article);
 
   return {
     title: article.title,
     description: article.summary || article.title,
+    keywords: seo.keywords,
     authors: [{ name: article.author || "Redação Sobre o Povo" }],
     alternates: {
       canonical: `/noticia/${article.slug}`,
@@ -63,6 +66,7 @@ export async function generateMetadata({
       publishedTime: publishedIso,
       modifiedTime: publishedIso,
       section: article.category,
+      tags: seo.keywords,
       authors: [article.author || "Redação Sobre o Povo"],
       images: [
         {
@@ -78,6 +82,9 @@ export async function generateMetadata({
       title: article.title,
       description: article.summary || article.title,
       images: [ogImage],
+    },
+    other: {
+      news_keywords: seo.keywords.join(", "),
     },
   };
 }
@@ -107,6 +114,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   const absoluteHeroImg = getAbsoluteImageUrl(article.image);
   const publishedIso = new Date(article.date).toISOString();
   const bodyHtml = formatBodyHtml(article.content);
+  const seo = analyzeArticleSeo(article);
 
   const related = latestAll
     .filter((n) => n.id !== article.id)
@@ -114,6 +122,18 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   const sidebarLatest = latestAll
     .filter((n) => n.id !== article.id)
     .slice(0, 6);
+
+  const contentLocation = seo.primaryCity
+    ? {
+        "@type": "Place",
+        name: `${seo.primaryCity}, Mato Grosso, Brasil`,
+      }
+    : seo.isRegional
+      ? {
+          "@type": "Place",
+          name: "Mato Grosso, Brasil",
+        }
+      : undefined;
 
   const articleJsonLd = {
     "@context": "https://schema.org",
@@ -130,6 +150,8 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         datePublished: publishedIso,
         dateModified: publishedIso,
         articleSection: article.category,
+        keywords: seo.keywords,
+        ...(contentLocation ? { contentLocation } : {}),
         inLanguage: "pt-BR",
         author: {
           "@type": "Person",

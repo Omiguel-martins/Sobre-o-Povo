@@ -18,6 +18,7 @@ import {
   getLatestNoticias,
   getNoticiasByCategory,
 } from "@/lib/data";
+import { getCategoryKeywords } from "@/lib/seo-keywords";
 
 export const revalidate = 60;
 export const dynamicParams = true;
@@ -41,10 +42,12 @@ export async function generateMetadata({
 
   const canonicalUrl = `${SITE_URL}/categoria/${cat.slug}`;
   const pageTitle = `${cat.name}: Últimas Notícias de Mato Grosso`;
+  const categoryKeywords = getCategoryKeywords(cat.name);
 
   return {
     title: pageTitle,
     description: cat.description,
+    keywords: categoryKeywords,
     alternates: {
       canonical: `/categoria/${cat.slug}`,
     },

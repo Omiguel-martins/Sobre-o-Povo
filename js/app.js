@@ -1,4 +1,11 @@
 import { formatFriendlyDate, getCategoryColor } from './utils.js';
+import {
+  analyzeArticleSeo,
+  getCategoryKeywords,
+  getCategoryDescription,
+  resolveCategoryName,
+  SITE_KEYWORDS
+} from './seo-keywords.js';
 
 // Configurações do Supabase obtidas do usuário
 const supabaseUrl = 'https://wnvpkbddmhnznybvmqam.supabase.co';
@@ -185,6 +192,31 @@ function updateSEO(title, description, imageUrl, relativeUrl, type = 'website', 
   const twImage = document.getElementById('meta-tw-image');
   if (twImage) twImage.setAttribute('content', finalImage);
 
+  // 3.1 Palavras-chave específicas da página (matéria/editoria) em vez de uma lista genérica fixa
+  const pageKeywords = (extraData && Array.isArray(extraData.keywords) && extraData.keywords.length)
+    ? extraData.keywords
+    : SITE_KEYWORDS;
+  const metaKeywords = document.getElementById('meta-keywords');
+  if (metaKeywords) metaKeywords.setAttribute('content', pageKeywords.join(', '));
+
+  // Remove metadados de artigo da página anterior (navegação SPA)
+  document.querySelectorAll('meta[data-seo-dynamic]').forEach(el => el.remove());
+
+  if (type === 'article' && extraData) {
+    const addMeta = (attr, key, value) => {
+      if (!value) return;
+      const el = document.createElement('meta');
+      el.setAttribute(attr, key);
+      el.setAttribute('content', value);
+      el.setAttribute('data-seo-dynamic', '1');
+      document.head.appendChild(el);
+    };
+    addMeta('name', 'news_keywords', pageKeywords.join(', '));
+    addMeta('property', 'article:section', extraData.category);
+    if (extraData.date) addMeta('property', 'article:published_time', new Date(extraData.date).toISOString());
+    pageKeywords.forEach(tag => addMeta('property', 'article:tag', tag));
+  }
+
   // 4. Manipulação de Dados Estruturados JSON-LD
   let ldJsonScript = document.getElementById('ld-seo');
   if (ldJsonScript) {
@@ -194,32 +226,22 @@ function updateSEO(title, description, imageUrl, relativeUrl, type = 'website', 
   let ldData = {};
 
   if (type === 'article' && extraData) {
-    // Detecta cidades de Mato Grosso para associar localização ao artigo (SEO Local)
-    const mtCities = [
-      'Cuiabá', 'Rondonópolis', 'Várzea Grande', 'Sinop', 'Sorriso',
-      'Lucas do Rio Verde', 'Primavera do Leste', 'Alta Floresta', 'Pontes e Lacerda',
-      'Juína', 'Tangará da Serra', 'Cáceres', 'Nova Mutum', 'Barra do Garças', 'Guarantã do Norte',
-      'São José do Rio Claro', 'Brasnorte', 'Barra do Bugres', 'Comodoro', 'Mirassol d’Oeste', 'Jaciara'
-    ];
-    
-    let detectedCity = null;
-    const textToSearch = `${title} ${description}`.toLowerCase();
-    
-    for (const city of mtCities) {
-      if (textToSearch.includes(city.toLowerCase())) {
-        detectedCity = city;
-        break;
-      }
-    }
+    // Cidades de Mato Grosso detectadas pelo gerador de palavras-chave (SEO Local)
+    const seoInfo = extraData.seo || analyzeArticleSeo({ title, summary: description, category: extraData.category });
+    const detectedCity = seoInfo.primaryCity;
 
     ldData = {
       "@context": "https://schema.org",
       "@type": "NewsArticle",
+      "mainEntityOfPage": { "@type": "WebPage", "@id": absoluteUrl },
       "headline": title,
       "description": description,
       "image": [finalImage],
       "datePublished": extraData.date || new Date().toISOString(),
       "dateModified": extraData.date || new Date().toISOString(),
+      "articleSection": extraData.category || undefined,
+      "keywords": pageKeywords,
+      "inLanguage": "pt-BR",
       "author": [{
         "@type": "Person",
         "name": extraData.author || "Sobre o Povo",
@@ -239,6 +261,11 @@ function updateSEO(title, description, imageUrl, relativeUrl, type = 'website', 
       ldData.contentLocation = {
         "@type": "Place",
         "name": `${detectedCity}, Mato Grosso, Brasil`
+      };
+    } else if (seoInfo.isRegional) {
+      ldData.contentLocation = {
+        "@type": "Place",
+        "name": "Mato Grosso, Brasil"
       };
     }
   } else {
@@ -792,10 +819,11 @@ function renderCategoryPage(category) {
 
   updateSEO(
     `${category} - Notícias de Mato Grosso | Sobre o Povo`,
-    `Acompanhe as últimas matérias e atualizações sobre ${category} no portal Sobre o Povo.`,
+    getCategoryDescription(resolveCategoryName(category)),
     null,
     `#/categoria/${category.toLowerCase()}`,
-    'website'
+    'website',
+    { keywords: getCategoryKeywords(resolveCategoryName(category)) }
   );
 
   if (filteredNoticias.length === 0) {
@@ -1000,13 +1028,20 @@ async function renderArticle(slug) {
     const articleImg = getValidNewsImage(meta.image);
 
     // Atualiza metadados SEO e JSON-LD NewsArticle para buscadores (SEO Local)
+    const articleSeo = analyzeArticleSeo(meta);
     updateSEO(
       meta.title,
       meta.summary,
       articleImg,
       `#/noticia/${meta.slug}`,
       'article',
-      { date: meta.date, author: meta.author }
+      {
+        date: meta.date,
+        author: meta.author,
+        category: meta.category,
+        keywords: articleSeo.keywords,
+        seo: articleSeo
+      }
     );
 
     // Se o conteúdo começar com tag HTML, assumimos que é rich text, senão tentamos Markdown como fallback

@@ -13,6 +13,8 @@ export interface Noticia {
   credits?: string | null;
   date: string;
   source_url?: string | null;
+  tags?: string[] | string | null;
+  keywords?: string[] | string | null;
 }
 
 export type AdSlotName =

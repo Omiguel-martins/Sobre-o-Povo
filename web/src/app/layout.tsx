@@ -97,6 +97,9 @@ export const metadata: Metadata = {
     icon: "/assets/logosemfundo.png",
     apple: "/assets/logosemfundo.png",
   },
+  other: {
+    "google-adsense-account": "ca-pub-7191084163606069",
+  },
 };
 
 const themeInitScript = `
@@ -165,6 +168,11 @@ export default async function RootLayout({
       className={`${inter.variable} ${lora.variable} ${montserrat.variable}`}
     >
       <head>
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7191084163606069"
+          crossOrigin="anonymous"
+        />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <script
           type="application/ld+json"

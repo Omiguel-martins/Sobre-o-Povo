@@ -6,22 +6,17 @@ import * as cheerio from 'cheerio';
 // ─────────────────────────────────────────────
 const PORTALS = [
   // ── HOME E GERAIS ───────────────────────────────────────────
-  {
-    name: 'Resumo MT (Geral)',
-    url: 'https://resumomt.com.br/',
-    articleSelector: 'article a, .post-title a, h2 a, h3 a',
-    requiresBrowser: false,
-  },
+  // Resumo MT desativado temporariamente: URLs de matérias com 1 segmento retornavam HTTP 500 e /politica retornava 404 (23/12/2026).
   {
     name: 'Olhar Direto (Geral)',
     url: 'https://www.olhardireto.com.br/',
-    articleSelector: '.noticia-title a, .titulo-noticia a, h2 a, .news-title a',
+    articleSelector: 'article a[href*="/noticias/"]',
     requiresBrowser: false,
   },
   {
     name: 'MidiaNews (Geral)',
     url: 'https://www.midianews.com.br/',
-    articleSelector: 'article a, .entry-title a, h2 a',
+    articleSelector: '.titulo-noticia a, .royalSlider a[href], article a, h2 a',
     requiresBrowser: false,
   },
   {
@@ -39,21 +34,15 @@ const PORTALS = [
     requiresBrowser: true,
   },
   {
-    name: 'Olhar Direto (Política)',
-    url: 'https://www.olhardireto.com.br/politica/',
-    articleSelector: '.noticia-title a, .titulo-noticia a, h2 a, .news-title a',
+    name: 'Olhar Direto (Política MT)',
+    url: 'https://www.olhardireto.com.br/editoria/politica-mt',
+    articleSelector: 'article a[href*="/noticias/"]',
     requiresBrowser: false,
   },
   {
     name: 'MidiaNews (Política)',
-    url: 'https://www.midianews.com.br/politica',
-    articleSelector: 'article a, .entry-title a, h2 a',
-    requiresBrowser: false,
-  },
-  {
-    name: 'Resumo MT (Política)',
-    url: 'https://resumomt.com.br/politica',
-    articleSelector: 'article a, .post-title a, h2 a, h3 a',
+    url: 'https://www.midianews.com.br/politica/',
+    articleSelector: '.titulo-secao a',
     requiresBrowser: false,
   },
   
@@ -66,14 +55,14 @@ const PORTALS = [
   },
   {
     name: 'Olhar Direto (Agro/Economia)',
-    url: 'https://www.olhardireto.com.br/agro/',
-    articleSelector: '.noticia-title a, .titulo-noticia a, h2 a, .news-title a',
+    url: 'https://www.olhardireto.com.br/agro-e-negocios/noticias',
+    articleSelector: 'article a[href*="/noticias/"]',
     requiresBrowser: false,
   },
   {
-    name: 'MidiaNews (Economia)',
-    url: 'https://www.midianews.com.br/economia',
-    articleSelector: 'article a, .entry-title a, h2 a',
+    name: 'MidiaNews (Cotidiano)',
+    url: 'https://www.midianews.com.br/cotidiano/',
+    articleSelector: '.titulo-secao a',
     requiresBrowser: false,
   },
   
@@ -86,8 +75,8 @@ const PORTALS = [
   },
   {
     name: 'Olhar Direto (Conceito/Celebridades)',
-    url: 'https://www.olhardireto.com.br/olhar-conceito/',
-    articleSelector: '.noticia-title a, .titulo-noticia a, h2 a, .news-title a',
+    url: 'https://www.olhardireto.com.br/conceito/noticias',
+    articleSelector: 'article a[href*="/noticias/"]',
     requiresBrowser: false,
   },
   {
@@ -96,12 +85,7 @@ const PORTALS = [
     articleSelector: '.post-title a',
     requiresBrowser: false,
   },
-  {
-    name: 'A Tribuna MT',
-    url: 'https://www.atribunamt.com.br/',
-    articleSelector: 'h3 a',
-    requiresBrowser: false,
-  },
+  // A Tribuna MT desativado temporariamente: bloqueado por Cloudflare HTTP 403 ("Just a moment...") em 23/12/2026.
 ];
 
 const MAX_ARTICLES_PER_PORTAL = 15;
@@ -156,8 +140,14 @@ async function extractArticleWithAxios(url, sourceName, headers) {
     const $ = cheerio.load(html);
 
     // Extrai a URL canônica (prioridade absoluta para evitar 404s)
-    const canonical =
-      $('link[rel="canonical"]').attr('href') || url;
+    // Resolve canonical relativo (ex: /noticias/...) contra a URL do artigo
+    const rawCanonical = $('link[rel="canonical"]').attr('href') || url;
+    let canonical = url;
+    try {
+      canonical = new URL(rawCanonical, url).href;
+    } catch {
+      canonical = url;
+    }
 
     // Extrai metadados via Open Graph (mais confiável)
     const title =
@@ -300,8 +290,14 @@ async function extractArticleWithBrowser(page, url, sourceName) {
     await new Promise((r) => setTimeout(r, 1500));
 
     return await page.evaluate((srcName) => {
-      const canonical =
+      const rawCanonical =
         document.querySelector('link[rel="canonical"]')?.href || document.URL;
+      let canonical = document.URL;
+      try {
+        canonical = new URL(rawCanonical, document.URL).href;
+      } catch {
+        canonical = document.URL;
+      }
       const title =
         document.querySelector('meta[property="og:title"]')?.content ||
         document.querySelector('h1')?.textContent?.trim() || '';

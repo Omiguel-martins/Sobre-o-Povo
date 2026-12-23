@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CATEGORIES } from "@/lib/categories";
+import { MT_CITY_HUBS } from "@/lib/cities";
 import {
   CHIEF_EDITOR,
   EDITORIAL_EMAIL,
@@ -58,6 +59,22 @@ export default function Footer() {
                     id={`foot-link-${cat.slug}`}
                   >
                     {cat.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="footer-section">
+            <h4 className="footer-title">Cidades de MT</h4>
+            <ul className="footer-links">
+              {MT_CITY_HUBS.slice(0, 8).map((city) => (
+                <li key={city.slug}>
+                  <Link
+                    href={`/cidade/${city.slug}`}
+                    id={`foot-city-${city.slug}`}
+                  >
+                    {city.name}
                   </Link>
                 </li>
               ))}

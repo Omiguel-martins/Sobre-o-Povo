@@ -28,6 +28,7 @@ import {
   getRelatedNoticias,
 } from "@/lib/data";
 import { analyzeArticleSeo } from "@/lib/seo-keywords";
+import { getCityHubByName } from "@/lib/cities";
 
 export const revalidate = 60;
 export const dynamicParams = true;
@@ -57,6 +58,7 @@ export async function generateMetadata({
   const ogImage = getAbsoluteImageUrl(article.image);
   const publishedIso = new Date(article.date).toISOString();
   const seo = analyzeArticleSeo(article);
+  const primaryCityHub = getCityHubByName(seo.primaryCity);
   const authorInfo = resolveAuthor(article.author);
 
   return {
@@ -151,6 +153,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   const bodyHtml = formatBodyHtml(article.content);
   const [bodyFirstPart, bodySecondPart] = splitHtmlAfterSecondParagraph(bodyHtml);
   const seo = analyzeArticleSeo(article);
+  const primaryCityHub = getCityHubByName(seo.primaryCity);
   const authorInfo = resolveAuthor(article.author);
   const relatedPool = await getRelatedNoticias(article, 5);
 
@@ -276,16 +279,26 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
             </Link>
 
             <header className="article-header">
-              <Link href={`/categoria/${catSlug}`}>
-                <span
-                  className="category-badge"
-                  style={{
-                    backgroundColor: getCategoryColor(article.category),
-                  }}
-                >
-                  {article.category}
-                </span>
-              </Link>
+              <div className="article-badges-row">
+                <Link href={`/categoria/${catSlug}`}>
+                  <span
+                    className="category-badge"
+                    style={{
+                      backgroundColor: getCategoryColor(article.category),
+                    }}
+                  >
+                    {article.category}
+                  </span>
+                </Link>
+                {primaryCityHub && (
+                  <Link
+                    href={`/cidade/${primaryCityHub.slug}`}
+                    className="city-location-badge"
+                  >
+                    📍 {primaryCityHub.name}
+                  </Link>
+                )}
+              </div>
               <h1 className="article-title">{article.title}</h1>
               {article.summary && (
                 <p className="article-subtitle">{article.summary}</p>
@@ -354,6 +367,16 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                     </li>
                   ))}
                 </ul>
+                {primaryCityHub && (
+                  <div className="inline-related-hub-wrap">
+                    <Link
+                      href={`/cidade/${primaryCityHub.slug}`}
+                      className="inline-related-hub-link"
+                    >
+                      Ver todas as notícias de {primaryCityHub.name} (MT) →
+                    </Link>
+                  </div>
+                )}
               </aside>
             )}
 

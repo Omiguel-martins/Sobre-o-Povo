@@ -20,6 +20,7 @@ import {
   getNoticiasByCategoryPaginated,
 } from "@/lib/data";
 import { getCategoryKeywords } from "@/lib/seo-keywords";
+import { MT_CITY_HUBS } from "@/lib/cities";
 
 export const revalidate = 60;
 export const dynamicParams = true;
@@ -164,6 +165,23 @@ export default async function CategoryPage({
           Ver Todas as Editorias
         </Link>
       </div>
+
+      {cat.slug === "cidades" && (
+        <section className="city-strip-box" aria-label="Cobertura por cidade em Mato Grosso">
+          <div className="city-strip-label">📍 Cobertura por Polo Regional de MT:</div>
+          <nav className="city-hub-pills">
+            {MT_CITY_HUBS.map((hub) => (
+              <Link
+                key={hub.slug}
+                href={`/cidade/${hub.slug}`}
+                className="city-pill"
+              >
+                {hub.name}
+              </Link>
+            ))}
+          </nav>
+        </section>
+      )}
 
       <AdSpace slot="megaTopo" ads={ads.megaTopo} />
 

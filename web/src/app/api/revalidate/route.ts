@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import { getCategorySlugByName } from "@/lib/categories";
+import { MT_CITY_HUBS } from "@/lib/cities";
 
 const SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL ||
@@ -59,6 +60,9 @@ export async function POST(req: NextRequest) {
   revalidatePath("/news-sitemap.xml");
   revalidatePath("/rss.xml");
   revalidatePath("/autor/miguel-martins");
+  for (const city of MT_CITY_HUBS) {
+    revalidatePath(`/cidade/${city.slug}`);
+  }
 
   if (body.category) {
     const catSlug = getCategorySlugByName(body.category);

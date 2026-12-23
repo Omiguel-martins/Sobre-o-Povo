@@ -184,6 +184,37 @@ export async function getNoticiasByAuthor(
   return data || [];
 }
 
+export async function getNoticiasByCity(
+  cityName: string,
+  limit = 40
+): Promise<Noticia[]> {
+  const startIso = encodeURIComponent(getNewsStartDateIso());
+  const safeTerm = encodeURIComponent(`*${cityName.trim().replace(/[,()]/g, " ")}*`);
+  const data = await supabaseFetch<Noticia[]>(
+    `noticias?select=${LIST_COLUMNS}&date=gte.${startIso}&or=(title.ilike.${safeTerm},summary.ilike.${safeTerm},content.ilike.${safeTerm})&order=date.desc&limit=${limit}`,
+    60
+  );
+  return data || [];
+}
+
+export async function getNoticiasByCityPaginated(
+  cityName: string,
+  page = 1,
+  pageSize = 24
+): Promise<PaginatedNoticiasResult> {
+  const safePage = Math.max(1, Math.floor(page));
+  const offset = (safePage - 1) * pageSize;
+  const startIso = encodeURIComponent(getNewsStartDateIso());
+  const safeTerm = encodeURIComponent(`*${cityName.trim().replace(/[,()]/g, " ")}*`);
+  const { data, total } = await supabaseFetchWithCount<Noticia[]>(
+    `noticias?select=${LIST_COLUMNS}&date=gte.${startIso}&or=(title.ilike.${safeTerm},summary.ilike.${safeTerm},content.ilike.${safeTerm})&order=date.desc&limit=${pageSize}&offset=${offset}`,
+    60
+  );
+  const items = data || [];
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  return { items, total, page: safePage, pageSize, totalPages };
+}
+
 export async function getNoticiaBySlug(slug: string): Promise<Noticia | null> {
   const startIso = encodeURIComponent(getNewsStartDateIso());
   const encodedSlug = encodeURIComponent(slug);

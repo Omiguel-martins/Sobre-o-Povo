@@ -1,12 +1,16 @@
 /**
  * Testes do Pipeline de Scraping — Sobre o Povo
- * 
+ *
  * Uso: node tests/test.js
- * 
+ *
  * Testa cada módulo de forma isolada com dados simulados (sem chamar APIs externas).
  */
 
-import { rewriteArticles } from '../src/rewrite.js';
+import {
+  rewriteArticles,
+  buildRewritePrompt,
+  normalizeCategory,
+} from '../src/rewrite.js';
 import { publishArticles } from '../src/publish.js';
 
 let passed = 0;
@@ -62,7 +66,14 @@ async function testRewriteModule() {
   assert(typeof first.category === 'string' && first.category.length > 0, 'Categoria gerada não está vazia');
   assert(typeof first.content === 'string' && first.content.length > 0, 'Conteúdo HTML gerado não está vazio');
   assert(typeof first.credits === 'string' && first.credits.length > 0, 'Créditos gerados não estão vazios');
+  assert(typeof first.imageAlt === 'string' && first.imageAlt.length > 0, 'imageAlt gerado não está vazio');
+  assert(first.content.includes('article-summary-box') && first.content.includes('<h2>'), 'Corpo inclui quadro Em resumo e subtítulo <h2>');
   assert(first.sourceUrl === MOCK_RAW_ARTICLES[0].sourceUrl, 'URL de origem preservada corretamente');
+
+  const promptText = buildRewritePrompt(MOCK_RAW_ARTICLES[0]);
+  assert(promptText.includes('<h2>') && promptText.includes('article-summary-box'), 'Prompt editorial exige estrutura com <h2> e quadro Em resumo');
+  assert(normalizeCategory('politica') === 'Política', 'normalizeCategory resolve categoria sem acento corretamente');
+  assert(normalizeCategory('Categoria Inventada') === 'Brasil', 'normalizeCategory aplica fallback seguro para categoria inválida');
 }
 
 // ─────────────────────────────────────────────

@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { AUTHORS } from "@/lib/authors";
 import { CATEGORIES, SITE_URL } from "@/lib/categories";
+import { MT_CITY_HUBS } from "@/lib/cities";
 import { getAllNoticiasForSitemap } from "@/lib/data";
 
 export const revalidate = 300;
@@ -18,6 +19,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     ...CATEGORIES.map((cat) => ({
       url: `${SITE_URL}/categoria/${cat.slug}`,
+      lastModified: now,
+      changeFrequency: "hourly" as const,
+      priority: 0.85,
+    })),
+    ...MT_CITY_HUBS.map((city) => ({
+      url: `${SITE_URL}/cidade/${city.slug}`,
       lastModified: now,
       changeFrequency: "hourly" as const,
       priority: 0.85,

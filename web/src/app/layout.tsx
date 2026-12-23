@@ -180,7 +180,7 @@ export default async function RootLayout({
         />
       </head>
       <body>
-        {/* Google Analytics GA4 */}
+        {/* Google Analytics GA4 & Google Ads */}
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=G-RB6KX48ZEV"
           strategy="afterInteractive"
@@ -191,6 +191,14 @@ export default async function RootLayout({
             function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
             gtag('config', 'G-RB6KX48ZEV');
+            gtag('config', 'AW-11243949757');
+
+            // Event snippet for Compra (2) conversion page
+            gtag('event', 'conversion', {
+                'send_to': 'AW-11243949757/7xkHCMqhu-4YEL2dxPEp',
+                'transaction_id': ''
+                // 'new_customer': true /* calculate dynamically, populate with true/false */,
+            });
           `}
         </Script>
 

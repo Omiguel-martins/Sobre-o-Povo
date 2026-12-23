@@ -2,12 +2,10 @@ name: Scraper Autônomo de Notícias — Sobre o Povo
 
 on:
   schedule:
-    # Executa 4 vezes ao dia nos horários de pico de leitura (horário de Brasília UTC-3)
-    # 06:00, 11:00, 15:00 e 20:00 no horário de Cuiabá (UTC-4)
-    - cron: '0 10 * * *'   # 06:00 Cuiabá
-    - cron: '0 15 * * *'   # 11:00 Cuiabá
-    - cron: '0 19 * * *'   # 15:00 Cuiabá
-    - cron: '0 0 * * *'    # 20:00 Cuiabá
+    # Executa a cada 1 hora e 30 minutos (16 vezes ao dia, em UTC)
+    # 00:00, 01:30, 03:00, 04:30, ..., 21:00, 22:30 UTC
+    - cron: '0 */3 * * *'
+    - cron: '30 1,4,7,10,13,16,19,22 * * *'
   
   # Permite execução manual a qualquer momento pelo painel do GitHub Actions
   workflow_dispatch:
@@ -22,6 +20,10 @@ on:
         required: false
         default: 'true'
         type: boolean
+
+concurrency:
+  group: scraper-pipeline
+  cancel-in-progress: false
 
 jobs:
   scraper:

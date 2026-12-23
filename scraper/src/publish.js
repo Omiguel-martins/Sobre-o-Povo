@@ -1,10 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 import axios from 'axios';
+import sharp from 'sharp';
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY; // Service Key (não a anon key)
 const STORAGE_BUCKET = 'imagens-noticias';
-const DEFAULT_COVER_IMAGE = 'https://www.sobreopovo.com.br/assets/logosemfundo.png';
+const DEFAULT_AUTHOR = 'Miguel Martins';
+const MAX_COVER_WIDTH = 1400; // Preserva >= 1200px (Google Discover) reduzindo peso em bytes
 
 // ─────────────────────────────────────────────
 // Inicializa o cliente Supabase (Service Role)
@@ -85,19 +87,65 @@ export async function isDuplicate(supabase, slug, sourceUrl, title, summary = ''
 }
 
 // ─────────────────────────────────────────────
-// Baixa a imagem e faz upload no Supabase Storage
-// Retorna a URL pública da imagem no Supabase CDN ou imagem padrão do portal
+// Otimiza a imagem baixada para WebP leve (Core Web Vitals / Discover)
+// Mantém largura nativa até 1400px sem upscaling artificial.
+// ─────────────────────────────────────────────
+async function optimizeCoverBuffer(rawBuffer, originalContentType) {
+  // Não reprocessa SVG ou GIF animado
+  if (/svg|gif/i.test(originalContentType || '')) {
+    const ext = /svg/i.test(originalContentType) ? 'svg' : 'gif';
+    return { buffer: rawBuffer, contentType: originalContentType, extension: ext };
+  }
+
+  try {
+    const optimized = await sharp(rawBuffer)
+      .rotate()
+      .resize({ width: MAX_COVER_WIDTH, withoutEnlargement: true })
+      .webp({ quality: 82, effort: 4 })
+      .toBuffer();
+
+    const savedPct = rawBuffer.length > 0
+      ? Math.round((1 - optimized.length / rawBuffer.length) * 100)
+      : 0;
+    console.log(
+      `  🗜️  Imagem otimizada para WebP: ${Math.round(rawBuffer.length / 1024)} KB → ${Math.round(optimized.length / 1024)} KB (${savedPct}% menor).`
+    );
+
+    return {
+      buffer: optimized,
+      contentType: 'image/webp',
+      extension: 'webp',
+    };
+  } catch (optErr) {
+    console.warn(`  ⚠️ Falha na compressão WebP (${optErr.message}). Enviando imagem original.`);
+    const extension = (originalContentType || '').includes('png')
+      ? 'png'
+      : (originalContentType || '').includes('webp')
+      ? 'webp'
+      : 'jpg';
+    return {
+      buffer: rawBuffer,
+      contentType: originalContentType || 'image/jpeg',
+      extension,
+    };
+  }
+}
+
+// ─────────────────────────────────────────────
+// Baixa a imagem, comprime para WebP e faz upload no Supabase Storage
+// Retorna a URL pública no Supabase CDN ou null quando não há foto real
+// (evita gravar logotipo como foto jornalística, diretriz do Google Discover).
 // ─────────────────────────────────────────────
 async function uploadCoverImage(supabase, imageUrl, slug) {
   if (!imageUrl || typeof imageUrl !== 'string') {
-    console.log(`  📷 Sem imagem de capa na matéria: "${slug}". Usando capa padrão do portal.`);
-    return DEFAULT_COVER_IMAGE;
+    console.log(`  📷 Sem imagem de capa na matéria: "${slug}". Publicando sem imagem (evita logotipo no Discover).`);
+    return null;
   }
 
   const cleanUrl = imageUrl.trim();
   if (cleanUrl.toLowerCase() === 'none' || cleanUrl.toLowerCase() === 'null' || (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://'))) {
-    console.log(`  📷 URL de imagem inválida descartada: "${cleanUrl}". Usando capa padrão.`);
-    return DEFAULT_COVER_IMAGE;
+    console.log(`  📷 URL de imagem inválida descartada: "${cleanUrl}". Publicando sem imagem.`);
+    return null;
   }
 
   try {
@@ -110,20 +158,17 @@ async function uploadCoverImage(supabase, imageUrl, slug) {
       },
     });
 
-    const contentType = response.headers['content-type'] || 'image/jpeg';
-    const extension = contentType.includes('png')
-      ? 'png'
-      : contentType.includes('webp')
-      ? 'webp'
-      : 'jpg';
+    const rawContentType = response.headers['content-type'] || 'image/jpeg';
+    const rawBuffer = Buffer.from(response.data);
+    const { buffer, contentType, extension } = await optimizeCoverBuffer(rawBuffer, rawContentType);
 
     const fileName = `${slug}-${Date.now()}.${extension}`;
-    const buffer = Buffer.from(response.data);
 
     const { error } = await supabase.storage
       .from(STORAGE_BUCKET)
       .upload(fileName, buffer, {
         contentType,
+        cacheControl: '31536000',
         upsert: false,
       });
 
@@ -136,11 +181,11 @@ async function uploadCoverImage(supabase, imageUrl, slug) {
       .from(STORAGE_BUCKET)
       .getPublicUrl(fileName);
 
-    console.log(`  ✅ Imagem re-hospedada com sucesso no Supabase CDN.`);
+    console.log(`  ✅ Imagem otimizada re-hospedada com sucesso no Supabase CDN.`);
     return publicUrlData.publicUrl;
   } catch (err) {
-    console.error(`  ⚠️ Não foi possível baixar a imagem original (${err.message}). Usando capa padrão.`);
-    return cleanUrl.startsWith('http') ? cleanUrl : DEFAULT_COVER_IMAGE;
+    console.error(`  ⚠️ Não foi possível baixar a imagem original (${err.message}).`);
+    return cleanUrl.startsWith('http') ? cleanUrl : null;
   }
 }
 
@@ -150,7 +195,7 @@ async function uploadCoverImage(supabase, imageUrl, slug) {
 async function insertArticle(supabase, article, publicImageUrl) {
   const finalImage = (publicImageUrl && publicImageUrl !== 'null' && publicImageUrl !== 'undefined')
     ? publicImageUrl
-    : DEFAULT_COVER_IMAGE;
+    : null;
 
   // Garante que o comentário invisível com a URL de origem esteja no final do conteúdo
   const cleanSourceUrl = article.sourceUrl ? article.sourceUrl.trim() : '';
@@ -163,7 +208,7 @@ async function insertArticle(supabase, article, publicImageUrl) {
     title: article.title,
     summary: article.summary,
     category: article.category,
-    author: 'Redação',
+    author: DEFAULT_AUTHOR,
     image: finalImage,
     content: finalContent,
     featured: false,

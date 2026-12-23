@@ -1,10 +1,13 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Noticia } from "@/lib/data";
 import {
+  canOptimizeImage,
   formatFriendlyDate,
   getCategoryColor,
   getValidNewsImage,
 } from "@/lib/categories";
+import { resolveAuthor } from "@/lib/authors";
 
 interface FeaturedCardProps {
   featured: Noticia;
@@ -14,6 +17,7 @@ interface FeaturedCardProps {
 export function FeaturedCard({ featured, bullets = [] }: FeaturedCardProps) {
   const imgSrc = getValidNewsImage(featured.image);
   const articleHref = `/noticia/${featured.slug}`;
+  const authorInfo = resolveAuthor(featured.author);
 
   return (
     <article className="featured-card">
@@ -24,11 +28,14 @@ export function FeaturedCard({ featured, bullets = [] }: FeaturedCardProps) {
         >
           {featured.category}
         </span>
-        <img
+        <Image
           className="featured-img"
           src={imgSrc}
           alt={featured.title}
-          fetchPriority="high"
+          fill
+          priority
+          sizes="(max-width: 992px) 100vw, 820px"
+          unoptimized={!canOptimizeImage(imgSrc)}
         />
       </div>
 
@@ -40,9 +47,7 @@ export function FeaturedCard({ featured, bullets = [] }: FeaturedCardProps) {
         </h2>
         <p className="featured-summary">{featured.summary}</p>
         <div className="article-meta">
-          <span className="meta-author">
-            Por {featured.author || "Redação"}
-          </span>
+          <span className="meta-author">Por {authorInfo.displayName}</span>
           <span>&bull;</span>
           <time className="meta-date" dateTime={featured.date}>
             {formatFriendlyDate(featured.date)}
@@ -66,11 +71,22 @@ export function FeaturedCard({ featured, bullets = [] }: FeaturedCardProps) {
 export function NewsCard({ noticia }: { noticia: Noticia }) {
   const validImg = getValidNewsImage(noticia.image);
   const articleHref = `/noticia/${noticia.slug}`;
+  const authorInfo = resolveAuthor(noticia.author);
 
   return (
     <article className="news-card">
-      <Link href={articleHref} className="news-img-container">
-        <img src={validImg} alt={noticia.title} loading="lazy" />
+      <Link
+        href={articleHref}
+        className="news-img-container"
+        style={{ position: "relative", display: "block" }}
+      >
+        <Image
+          src={validImg}
+          alt={noticia.title}
+          fill
+          sizes="(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 240px"
+          unoptimized={!canOptimizeImage(validImg)}
+        />
       </Link>
       <div className="news-card-content">
         <span
@@ -84,7 +100,7 @@ export function NewsCard({ noticia }: { noticia: Noticia }) {
         </Link>
         <p className="news-summary">{noticia.summary}</p>
         <div className="meta-info">
-          <span className="meta-author">Por {noticia.author || "Redação"}</span>
+          <span className="meta-author">Por {authorInfo.displayName}</span>
           <time className="meta-date" dateTime={noticia.date}>
             {formatFriendlyDate(noticia.date)}
           </time>

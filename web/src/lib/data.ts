@@ -1,4 +1,5 @@
 import { getNewsStartDateIso } from "./supabase-browser";
+import { analyzeArticleSeo } from "./seo-keywords";
 
 export interface Noticia {
   id: string;
@@ -15,6 +16,14 @@ export interface Noticia {
   source_url?: string | null;
   tags?: string[] | string | null;
   keywords?: string[] | string | null;
+}
+
+export interface PaginatedNoticiasResult {
+  items: Noticia[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }
 
 export type AdSlotName =
@@ -72,6 +81,40 @@ async function supabaseFetch<T>(
   }
 }
 
+async function supabaseFetchWithCount<T>(
+  restPathWithQuery: string,
+  revalidateSeconds = 60
+): Promise<{ data: T | null; total: number }> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${restPathWithQuery}`, {
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        Prefer: "count=exact",
+      },
+      signal: AbortSignal.timeout(3500),
+      next: { revalidate: revalidateSeconds },
+    });
+
+    if (!res.ok) {
+      return { data: null, total: 0 };
+    }
+
+    const contentRange = res.headers.get("content-range") || "";
+    const rangeMatch = contentRange.match(/\/(\d+)$/);
+    const data = (await res.json()) as T;
+    const total = rangeMatch
+      ? parseInt(rangeMatch[1], 10)
+      : Array.isArray(data)
+        ? data.length
+        : 0;
+
+    return { data, total };
+  } catch {
+    return { data: null, total: 0 };
+  }
+}
+
 export async function getLatestNoticias(limit = 40): Promise<Noticia[]> {
   const startIso = encodeURIComponent(getNewsStartDateIso());
   const data = await supabaseFetch<Noticia[]>(
@@ -79,6 +122,22 @@ export async function getLatestNoticias(limit = 40): Promise<Noticia[]> {
     60
   );
   return data || [];
+}
+
+export async function getNoticiasPaginated(
+  page = 1,
+  pageSize = 24
+): Promise<PaginatedNoticiasResult> {
+  const safePage = Math.max(1, Math.floor(page));
+  const offset = (safePage - 1) * pageSize;
+  const startIso = encodeURIComponent(getNewsStartDateIso());
+  const { data, total } = await supabaseFetchWithCount<Noticia[]>(
+    `noticias?select=${LIST_COLUMNS}&date=gte.${startIso}&order=date.desc&limit=${pageSize}&offset=${offset}`,
+    60
+  );
+  const items = data || [];
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  return { items, total, page: safePage, pageSize, totalPages };
 }
 
 export async function getNoticiasByCategory(
@@ -94,6 +153,37 @@ export async function getNoticiasByCategory(
   return data || [];
 }
 
+export async function getNoticiasByCategoryPaginated(
+  categoryName: string,
+  page = 1,
+  pageSize = 24
+): Promise<PaginatedNoticiasResult> {
+  const safePage = Math.max(1, Math.floor(page));
+  const offset = (safePage - 1) * pageSize;
+  const startIso = encodeURIComponent(getNewsStartDateIso());
+  const encodedCat = encodeURIComponent(categoryName);
+  const { data, total } = await supabaseFetchWithCount<Noticia[]>(
+    `noticias?select=${LIST_COLUMNS}&category=eq.${encodedCat}&date=gte.${startIso}&order=date.desc&limit=${pageSize}&offset=${offset}`,
+    60
+  );
+  const items = data || [];
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  return { items, total, page: safePage, pageSize, totalPages };
+}
+
+export async function getNoticiasByAuthor(
+  authorName: string,
+  limit = 24
+): Promise<Noticia[]> {
+  const startIso = encodeURIComponent(getNewsStartDateIso());
+  const encodedAuthor = encodeURIComponent(authorName.trim());
+  const data = await supabaseFetch<Noticia[]>(
+    `noticias?select=${LIST_COLUMNS}&author=ilike.${encodedAuthor}&date=gte.${startIso}&order=date.desc&limit=${limit}`,
+    60
+  );
+  return data || [];
+}
+
 export async function getNoticiaBySlug(slug: string): Promise<Noticia | null> {
   const startIso = encodeURIComponent(getNewsStartDateIso());
   const encodedSlug = encodeURIComponent(slug);
@@ -103,6 +193,60 @@ export async function getNoticiaBySlug(slug: string): Promise<Noticia | null> {
   );
   if (!data || data.length === 0) return null;
   return data[0];
+}
+
+/**
+ * Seleciona matérias semanticamente relacionadas por cidade de MT, editoria e tópicos em comum,
+ * evitando repetir a mesma lista genérica da barra lateral.
+ */
+export async function getRelatedNoticias(
+  article: Noticia,
+  limit = 5
+): Promise<Noticia[]> {
+  const [sameCategory, recentPool] = await Promise.all([
+    getNoticiasByCategory(article.category, 24),
+    getLatestNoticias(30),
+  ]);
+
+  const targetSeo = analyzeArticleSeo(article);
+  const targetCities = new Set(targetSeo.cities.map((c) => c.toLowerCase()));
+  const targetTopics = new Set(targetSeo.topics.map((t) => t.toLowerCase()));
+  const targetCat = (article.category || "").toLowerCase();
+
+  const seen = new Set<string>([article.id]);
+  const candidates: Noticia[] = [];
+  for (const item of [...sameCategory, ...recentPool]) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      candidates.push(item);
+    }
+  }
+
+  const scored = candidates.map((item, idx) => {
+    const itemSeo = analyzeArticleSeo(item);
+    let score = 0;
+
+    for (const city of itemSeo.cities) {
+      if (targetCities.has(city.toLowerCase())) {
+        score += 6;
+      }
+    }
+    if ((item.category || "").toLowerCase() === targetCat) {
+      score += 3;
+    }
+    for (const topic of itemSeo.topics) {
+      if (targetTopics.has(topic.toLowerCase())) {
+        score += 2;
+      }
+    }
+
+    // Desempate favorece matérias mais recentes
+    const recencyTieBreaker = Math.max(0, 1 - idx * 0.01);
+    return { item, score: score + recencyTieBreaker };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map((s) => s.item);
 }
 
 export async function searchNoticias(query: string): Promise<Noticia[]> {

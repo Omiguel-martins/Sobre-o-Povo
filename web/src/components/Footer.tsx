@@ -1,5 +1,12 @@
 import Link from "next/link";
 import { CATEGORIES } from "@/lib/categories";
+import {
+  CHIEF_EDITOR,
+  EDITORIAL_EMAIL,
+  HEADQUARTERS_LABEL,
+  OFFICIAL_INSTAGRAM_HANDLE,
+  OFFICIAL_INSTAGRAM_URL,
+} from "@/lib/authors";
 
 export default function Footer() {
   const year = new Date().getFullYear();
@@ -14,9 +21,30 @@ export default function Footer() {
               <span style={{ color: "var(--color-accent-orange)" }}>O POVO</span>
             </div>
             <p className="footer-description">
-              Um portal dedicado a cobrir os principais fatos de Mato Grosso e do
-              país, sob o ponto de vista de quem de fato constrói a nossa nação
-              todos os dias.
+              Um portal independente sediado em {HEADQUARTERS_LABEL}, dedicado a
+              cobrir os principais fatos de Mato Grosso e do país sob o ponto de
+              vista do cidadão.
+            </p>
+            <p
+              className="footer-description"
+              style={{ marginTop: "0.75rem", fontSize: "0.85rem" }}
+            >
+              Redação:{" "}
+              <a
+                href={`mailto:${EDITORIAL_EMAIL}`}
+                style={{ color: "var(--color-accent-orange)" }}
+              >
+                {EDITORIAL_EMAIL}
+              </a>{" "}
+              &bull;{" "}
+              <a
+                href={OFFICIAL_INSTAGRAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "var(--color-accent-orange)" }}
+              >
+                Instagram {OFFICIAL_INSTAGRAM_HANDLE}
+              </a>
             </p>
           </div>
 
@@ -41,12 +69,25 @@ export default function Footer() {
             <ul className="footer-links">
               <li>
                 <Link href="/quem-somos" id="foot-link-about">
-                  Quem Somos
+                  Quem Somos e Expediente
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href={`/autor/${CHIEF_EDITOR.slug}`}
+                  id="foot-link-editor"
+                >
+                  Editor-chefe: {CHIEF_EDITOR.name}
+                </Link>
+              </li>
+              <li>
+                <Link href="/politica-editorial" id="foot-link-editorial">
+                  Política Editorial e Correções
                 </Link>
               </li>
               <li>
                 <Link href="/fale-conosco" id="foot-link-contact">
-                  Fale Conosco
+                  Fale Conosco e Anuncie
                 </Link>
               </li>
               <li>
@@ -59,14 +100,19 @@ export default function Footer() {
                   Termos de Uso
                 </Link>
               </li>
+              <li>
+                <a href="/rss.xml" id="foot-link-rss">
+                  Feed RSS
+                </a>
+              </li>
             </ul>
           </div>
         </div>
 
         <div className="footer-bottom">
           <p>
-            &copy; {year} Sobre o Povo. Todos os direitos reservados. Feito com
-            orgulho pelo povo.
+            &copy; {year} Sobre o Povo ({HEADQUARTERS_LABEL}). Todos os direitos
+            reservados. Feito com orgulho pelo povo.
           </p>
         </div>
       </div>

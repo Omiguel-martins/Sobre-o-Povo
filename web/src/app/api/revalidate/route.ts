@@ -57,10 +57,13 @@ export async function POST(req: NextRequest) {
   revalidatePath("/");
   revalidatePath("/sitemap.xml");
   revalidatePath("/news-sitemap.xml");
+  revalidatePath("/rss.xml");
+  revalidatePath("/autor/miguel-martins");
 
   if (body.category) {
     const catSlug = getCategorySlugByName(body.category);
     revalidatePath(`/categoria/${catSlug}`);
+    revalidatePath(`/categoria/${catSlug}/rss.xml`);
   }
 
   if (body.slug) {

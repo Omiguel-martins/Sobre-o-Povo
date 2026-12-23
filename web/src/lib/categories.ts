@@ -126,6 +126,37 @@ export const COMMERCIAL_WHATSAPP_URL = `https://wa.me/${COMMERCIAL_WHATSAPP_NUMB
   "Olá! Gostaria de saber mais sobre os espaços publicitários do portal Sobre o Povo."
 )}`;
 
+export function hasRealNewsImage(imgUrl?: string | null): boolean {
+  if (!imgUrl || typeof imgUrl !== "string") return false;
+  const clean = imgUrl.trim();
+  if (
+    clean === "" ||
+    clean.toLowerCase() === "null" ||
+    clean.toLowerCase() === "undefined" ||
+    clean.toLowerCase() === "none"
+  ) {
+    return false;
+  }
+  return !clean.includes("logosemfundo.png");
+}
+
+export function canOptimizeImage(src: string): boolean {
+  if (!src) return false;
+  if (src.startsWith("/")) return true;
+  try {
+    const { protocol, hostname } = new URL(src);
+    if (protocol !== "https:") return false;
+    return (
+      hostname.endsWith(".supabase.co") ||
+      hostname === "sobreopovo.com.br" ||
+      hostname === "www.sobreopovo.com.br" ||
+      hostname === "images.unsplash.com"
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function getValidNewsImage(imgUrl?: string | null): string {
   if (!imgUrl || typeof imgUrl !== "string") return DEFAULT_LOGO_PATH;
   const clean = imgUrl.trim();

@@ -9,7 +9,18 @@ import Footer from "@/components/Footer";
 import StickyMobileBanner from "@/components/StickyMobileBanner";
 import LegacyHashRedirect from "@/components/LegacyHashRedirect";
 import { getActiveAnuncios } from "@/lib/data";
-import { DEFAULT_ABSOLUTE_LOGO, SITE_URL } from "@/lib/categories";
+import {
+  COMMERCIAL_WHATSAPP_NUMBER,
+  DEFAULT_ABSOLUTE_LOGO,
+  SITE_URL,
+} from "@/lib/categories";
+import {
+  CHIEF_EDITOR,
+  EDITORIAL_EMAIL,
+  HEADQUARTERS_CITY,
+  HEADQUARTERS_STATE,
+  OFFICIAL_INSTAGRAM_URL,
+} from "@/lib/authors";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -55,6 +66,9 @@ export const metadata: Metadata = {
   publisher: "Sobre o Povo",
   alternates: {
     canonical: "/",
+    types: {
+      "application/rss+xml": `${SITE_URL}/rss.xml`,
+    },
   },
   robots: {
     index: true,
@@ -134,11 +148,33 @@ export default async function RootLayout({
           url: DEFAULT_ABSOLUTE_LOGO,
         },
         description:
-          "Portal de notícias regional de Mato Grosso com cobertura de cidades, política, economia, cultura e cotidiano.",
-        sameAs: [
-          "https://www.facebook.com/sobreopovomt",
-          "https://www.instagram.com/sobreopovomt",
+          "Portal de notícias regional de Mato Grosso com sede em Rondonópolis e cobertura de cidades, política, economia, cultura e cotidiano.",
+        email: EDITORIAL_EMAIL,
+        address: {
+          "@type": "PostalAddress",
+          addressLocality: HEADQUARTERS_CITY,
+          addressRegion: HEADQUARTERS_STATE,
+          addressCountry: "BR",
+        },
+        founder: {
+          "@type": "Person",
+          "@id": `${SITE_URL}/autor/${CHIEF_EDITOR.slug}#person`,
+          name: CHIEF_EDITOR.name,
+          url: `${SITE_URL}/autor/${CHIEF_EDITOR.slug}`,
+        },
+        publishingPrinciples: `${SITE_URL}/politica-editorial`,
+        correctionsPolicy: `${SITE_URL}/politica-editorial#correcoes`,
+        contactPoint: [
+          {
+            "@type": "ContactPoint",
+            contactType: "editorial",
+            email: EDITORIAL_EMAIL,
+            telephone: `+${COMMERCIAL_WHATSAPP_NUMBER}`,
+            areaServed: "BR-MT",
+            availableLanguage: ["Portuguese"],
+          },
         ],
+        sameAs: [OFFICIAL_INSTAGRAM_URL],
       },
       {
         "@type": "WebSite",

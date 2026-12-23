@@ -64,7 +64,7 @@ export default function ManagerClient() {
   // News form states
   const [noticias, setNoticias] = useState<Noticia[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [author, setAuthor] = useState("Redação");
+  const [author, setAuthor] = useState("Miguel Martins");
   const [category, setCategory] = useState("Cidades");
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
@@ -363,7 +363,7 @@ export default function ManagerClient() {
             title: title.trim(),
             summary: summary.trim(),
             category,
-            author: author.trim() || "Redação",
+            author: author.trim() || "Miguel Martins",
             image: finalImg,
             content: rawHtml,
             featured,
@@ -379,7 +379,7 @@ export default function ManagerClient() {
             title: title.trim(),
             summary: summary.trim(),
             category,
-            author: author.trim() || "Redação",
+            author: author.trim() || "Miguel Martins",
             image: finalImg,
             content: rawHtml,
             featured,
@@ -391,7 +391,7 @@ export default function ManagerClient() {
         if (insertError) throw insertError;
       }
 
-      localStorage.setItem("git_author", author.trim() || "Redação");
+      localStorage.setItem("git_author", author.trim() || "Miguel Martins");
       await triggerRevalidate(slug, category);
 
       setNewsAlert({
@@ -426,7 +426,7 @@ export default function ManagerClient() {
       if (error || !noticia) throw error;
 
       setEditingId(noticia.id);
-      setAuthor(noticia.author || "Redação");
+      setAuthor(noticia.author || "Miguel Martins");
       setCategory(noticia.category || "Cidades");
       setTitle(noticia.title || "");
       setSummary(noticia.summary || "");

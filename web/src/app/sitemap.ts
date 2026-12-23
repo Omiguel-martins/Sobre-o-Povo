@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { AUTHORS } from "@/lib/authors";
 import { CATEGORIES, SITE_URL } from "@/lib/categories";
 import { getAllNoticiasForSitemap } from "@/lib/data";
 
@@ -25,8 +26,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${SITE_URL}/quem-somos`,
       lastModified: now,
       changeFrequency: "monthly",
-      priority: 0.5,
+      priority: 0.6,
     },
+    {
+      url: `${SITE_URL}/politica-editorial`,
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    },
+    ...AUTHORS.map((author) => ({
+      url: `${SITE_URL}/autor/${author.slug}`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.65,
+    })),
     {
       url: `${SITE_URL}/fale-conosco`,
       lastModified: now,

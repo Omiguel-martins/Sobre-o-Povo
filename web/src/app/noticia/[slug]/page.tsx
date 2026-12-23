@@ -1,21 +1,31 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AdSpace from "@/components/AdSpace";
 import { NewsCard, SidebarLatest } from "@/components/NewsCards";
 import {
+  CHIEF_EDITOR,
+  buildArticleAuthorJsonLd,
+  buildPersonJsonLd,
+  resolveAuthor,
+} from "@/lib/authors";
+import {
   DEFAULT_ABSOLUTE_LOGO,
   SITE_URL,
+  canOptimizeImage,
   formatFriendlyDate,
   getAbsoluteImageUrl,
   getCategoryColor,
   getCategorySlugByName,
   getValidNewsImage,
+  hasRealNewsImage,
 } from "@/lib/categories";
 import {
   getActiveAnuncios,
   getLatestNoticias,
   getNoticiaBySlug,
+  getRelatedNoticias,
 } from "@/lib/data";
 import { analyzeArticleSeo } from "@/lib/seo-keywords";
 
@@ -47,12 +57,13 @@ export async function generateMetadata({
   const ogImage = getAbsoluteImageUrl(article.image);
   const publishedIso = new Date(article.date).toISOString();
   const seo = analyzeArticleSeo(article);
+  const authorInfo = resolveAuthor(article.author);
 
   return {
     title: article.title,
     description: article.summary || article.title,
     keywords: seo.keywords,
-    authors: [{ name: article.author || "Redação Sobre o Povo" }],
+    authors: [{ name: authorInfo.displayName, url: authorInfo.absoluteUrl }],
     alternates: {
       canonical: `/noticia/${article.slug}`,
     },
@@ -67,7 +78,7 @@ export async function generateMetadata({
       modifiedTime: publishedIso,
       section: article.category,
       tags: seo.keywords,
-      authors: [article.author || "Redação Sobre o Povo"],
+      authors: [authorInfo.absoluteUrl],
       images: [
         {
           url: ogImage,
@@ -96,6 +107,29 @@ function formatBodyHtml(rawContent?: string): string {
   return `<p>${rawContent.replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br />")}</p>`;
 }
 
+/**
+ * Divide o HTML do corpo após o 2º parágrafo para inserir links internos contextuais no meio da leitura.
+ */
+function splitHtmlAfterSecondParagraph(html: string): [string, string] {
+  const regex = /<\/p>/gi;
+  let match: RegExpExecArray | null = null;
+  let count = 0;
+
+  while ((match = regex.exec(html)) !== null) {
+    count += 1;
+    if (count === 2) {
+      const splitIndex = match.index + match[0].length;
+      const tail = html.slice(splitIndex).trim();
+      if (tail.length > 60) {
+        return [html.slice(0, splitIndex), tail];
+      }
+      break;
+    }
+  }
+
+  return [html, ""];
+}
+
 export default async function ArticlePage({ params }: ArticlePageProps) {
   const { slug } = await params;
   const [article, latestAll, ads] = await Promise.all([
@@ -110,18 +144,30 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
   const catSlug = getCategorySlugByName(article.category);
   const canonicalUrl = `${SITE_URL}/noticia/${article.slug}`;
+  const hasRealImg = hasRealNewsImage(article.image);
   const heroImg = getValidNewsImage(article.image);
   const absoluteHeroImg = getAbsoluteImageUrl(article.image);
   const publishedIso = new Date(article.date).toISOString();
   const bodyHtml = formatBodyHtml(article.content);
+  const [bodyFirstPart, bodySecondPart] = splitHtmlAfterSecondParagraph(bodyHtml);
   const seo = analyzeArticleSeo(article);
+  const authorInfo = resolveAuthor(article.author);
+  const relatedPool = await getRelatedNoticias(article, 5);
 
-  const related = latestAll
-    .filter((n) => n.id !== article.id)
-    .slice(0, 3);
+  // Até 2 links contextuais no meio do artigo e 3 cards diferentes no "Leia Também"
+  const inlineLinks = relatedPool.slice(0, 2);
+  const inlineIds = new Set(inlineLinks.map((n) => n.id));
+  const relatedCards = relatedPool.filter((n) => !inlineIds.has(n.id)).slice(0, 3);
+  const bottomRelated =
+    relatedCards.length >= 2 ? relatedCards : relatedPool.slice(0, 3);
+
   const sidebarLatest = latestAll
     .filter((n) => n.id !== article.id)
     .slice(0, 6);
+
+  const inlineBoxContextLabel = seo.primaryCity
+    ? `Mais notícias sobre ${seo.primaryCity}`
+    : `Veja também em ${article.category}`;
 
   const contentLocation = seo.primaryCity
     ? {
@@ -146,20 +192,27 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         },
         headline: article.title,
         description: article.summary || article.title,
-        image: [absoluteHeroImg],
+        ...(hasRealImg
+          ? {
+              image: [
+                {
+                  "@type": "ImageObject",
+                  url: absoluteHeroImg,
+                },
+              ],
+            }
+          : {}),
         datePublished: publishedIso,
         dateModified: publishedIso,
         articleSection: article.category,
         keywords: seo.keywords,
         ...(contentLocation ? { contentLocation } : {}),
         inLanguage: "pt-BR",
-        author: {
-          "@type": "Person",
-          name: article.author || "Redação Sobre o Povo",
-          url: `${SITE_URL}/quem-somos`,
-        },
+        author: buildArticleAuthorJsonLd(article.author),
+        editor: buildPersonJsonLd(CHIEF_EDITOR),
         publisher: {
           "@type": "NewsMediaOrganization",
+          "@id": `${SITE_URL}/#organization`,
           name: "Sobre o Povo",
           url: SITE_URL,
           logo: {
@@ -193,6 +246,10 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
       },
     ],
   };
+
+  const figcaptionText = seo.primaryCity
+    ? `${article.title} — Cobertura ${seo.primaryCity}, MT`
+    : article.title;
 
   return (
     <>
@@ -235,7 +292,22 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
               )}
               <div className="article-meta">
                 <span className="meta-author">
-                  Por <strong>{article.author || "Redação"}</strong>
+                  Por{" "}
+                  <Link href={authorInfo.href} className="meta-author-link">
+                    <strong>{authorInfo.displayName}</strong>
+                  </Link>
+                  {!authorInfo.isPerson && (
+                    <>
+                      {" "}
+                      &bull; Edição:{" "}
+                      <Link
+                        href={`/autor/${CHIEF_EDITOR.slug}`}
+                        className="meta-author-link"
+                      >
+                        <strong>{CHIEF_EDITOR.name}</strong>
+                      </Link>
+                    </>
+                  )}
                 </span>
                 <span>&bull;</span>
                 <time className="meta-date" dateTime={publishedIso}>
@@ -244,19 +316,53 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
               </div>
             </header>
 
-            <figure style={{ margin: 0 }}>
-              <img
-                className="article-hero-img"
-                src={heroImg}
-                alt={article.title}
-                fetchPriority="high"
-              />
-            </figure>
+            {hasRealImg && (
+              <figure className="article-hero-figure">
+                <Image
+                  className="article-hero-img"
+                  src={heroImg}
+                  alt={article.title}
+                  width={1200}
+                  height={675}
+                  priority
+                  sizes="(max-width: 992px) 100vw, 820px"
+                  unoptimized={!canOptimizeImage(heroImg)}
+                />
+                <figcaption className="article-figcaption">
+                  {figcaptionText}
+                </figcaption>
+              </figure>
+            )}
 
             <div
               className="article-body"
-              dangerouslySetInnerHTML={{ __html: bodyHtml }}
+              dangerouslySetInnerHTML={{ __html: bodyFirstPart }}
             />
+
+            {inlineLinks.length > 0 && (
+              <aside
+                className="inline-related-box"
+                aria-label={inlineBoxContextLabel}
+              >
+                <div className="inline-related-heading">
+                  {inlineBoxContextLabel}
+                </div>
+                <ul className="inline-related-list">
+                  {inlineLinks.map((item) => (
+                    <li key={item.id}>
+                      <Link href={`/noticia/${item.slug}`}>{item.title}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </aside>
+            )}
+
+            {bodySecondPart && (
+              <div
+                className="article-body"
+                dangerouslySetInnerHTML={{ __html: bodySecondPart }}
+              />
+            )}
 
             {article.credits && (
               <footer className="article-credits-box">
@@ -266,17 +372,40 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                 <p style={{ whiteSpace: "pre-line" }}>{article.credits}</p>
               </footer>
             )}
+
+            {/* Box de Autoria / Edição Responsável (E-E-A-T) */}
+            <aside className="article-author-box" aria-label="Sobre o editor responsável">
+              <div className="article-author-avatar" aria-hidden="true">
+                {CHIEF_EDITOR.initials}
+              </div>
+              <div className="article-author-details">
+                <div className="article-author-label">
+                  {authorInfo.profile?.slug === CHIEF_EDITOR.slug
+                    ? "Sobre o autor"
+                    : "Supervisão editorial"}
+                </div>
+                <Link
+                  href={`/autor/${CHIEF_EDITOR.slug}`}
+                  className="article-author-name"
+                >
+                  {CHIEF_EDITOR.name} — {CHIEF_EDITOR.role}
+                </Link>
+                <p className="article-author-bio">{CHIEF_EDITOR.bio}</p>
+              </div>
+            </aside>
           </article>
 
           <div style={{ marginTop: "2rem" }}>
             <AdSpace slot="intermediario" ads={ads.intermediario} />
           </div>
 
-          {related.length > 0 && (
+          {bottomRelated.length > 0 && (
             <section className="related-articles-section">
-              <h2 className="related-articles-title">Leia Também</h2>
+              <h2 className="related-articles-title">
+                Leia Também em {article.category}
+              </h2>
               <div className="news-feed-grid">
-                {related.map((item) => (
+                {bottomRelated.map((item) => (
                   <NewsCard key={item.id} noticia={item} />
                 ))}
               </div>

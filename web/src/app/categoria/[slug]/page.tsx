@@ -7,6 +7,7 @@ import {
   NewsCard,
   SidebarLatest,
 } from "@/components/NewsCards";
+import Pagination from "@/components/Pagination";
 import {
   CATEGORIES,
   DEFAULT_ABSOLUTE_LOGO,
@@ -16,7 +17,7 @@ import {
 import {
   getActiveAnuncios,
   getLatestNoticias,
-  getNoticiasByCategory,
+  getNoticiasByCategoryPaginated,
 } from "@/lib/data";
 import { getCategoryKeywords } from "@/lib/seo-keywords";
 
@@ -29,19 +30,32 @@ export function generateStaticParams() {
 
 interface CategoryPageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ pagina?: string }>;
+}
+
+function parsePageParam(raw?: string): number {
+  const num = Number.parseInt(raw || "1", 10);
+  return Number.isFinite(num) && num >= 1 ? num : 1;
 }
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: CategoryPageProps): Promise<Metadata> {
-  const { slug } = await params;
+  const [{ slug }, { pagina }] = await Promise.all([params, searchParams]);
   const cat = getCategoryBySlug(slug);
   if (!cat) {
     return { title: "Editoria não encontrada" };
   }
 
-  const canonicalUrl = `${SITE_URL}/categoria/${cat.slug}`;
-  const pageTitle = `${cat.name}: Últimas Notícias de Mato Grosso`;
+  const page = parsePageParam(pagina);
+  const canonicalPath =
+    page > 1 ? `/categoria/${cat.slug}?pagina=${page}` : `/categoria/${cat.slug}`;
+  const canonicalUrl = `${SITE_URL}${canonicalPath}`;
+  const pageTitle =
+    page > 1
+      ? `${cat.name}: Notícias de Mato Grosso — Página ${page}`
+      : `${cat.name}: Últimas Notícias de Mato Grosso`;
   const categoryKeywords = getCategoryKeywords(cat.name);
 
   return {
@@ -49,7 +63,10 @@ export async function generateMetadata({
     description: cat.description,
     keywords: categoryKeywords,
     alternates: {
-      canonical: `/categoria/${cat.slug}`,
+      canonical: canonicalPath,
+      types: {
+        "application/rss+xml": `${SITE_URL}/categoria/${cat.slug}/rss.xml`,
+      },
     },
     openGraph: {
       type: "website",
@@ -68,21 +85,30 @@ export async function generateMetadata({
   };
 }
 
-export default async function CategoryPage({ params }: CategoryPageProps) {
-  const { slug } = await params;
+export default async function CategoryPage({
+  params,
+  searchParams,
+}: CategoryPageProps) {
+  const [{ slug }, { pagina }] = await Promise.all([params, searchParams]);
   const cat = getCategoryBySlug(slug);
   if (!cat) {
     notFound();
   }
 
-  const [categoryNoticias, latestAll, ads] = await Promise.all([
-    getNoticiasByCategory(cat.name, 30),
+  const requestedPage = parsePageParam(pagina);
+  const PAGE_SIZE = 24;
+
+  const [paginated, latestAll, ads] = await Promise.all([
+    getNoticiasByCategoryPaginated(cat.name, requestedPage, PAGE_SIZE),
     getLatestNoticias(6),
     getActiveAnuncios(),
   ]);
 
-  const featured = categoryNoticias.length > 0 ? categoryNoticias[0] : null;
-  const remaining = categoryNoticias.slice(1);
+  const categoryNoticias = paginated.items;
+  const isFirstPage = paginated.page === 1;
+  const featured =
+    isFirstPage && categoryNoticias.length > 0 ? categoryNoticias[0] : null;
+  const remaining = featured ? categoryNoticias.slice(1) : categoryNoticias;
   const canonicalUrl = `${SITE_URL}/categoria/${cat.slug}`;
 
   const collectionJsonLd = {
@@ -132,6 +158,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
       <div className="filter-info-bar">
         <h1 className="filter-title" style={{ fontSize: "1.15rem", margin: 0 }}>
           Editoria: <span>{cat.name}</span>
+          {!isFirstPage && ` — Página ${paginated.page} de ${paginated.totalPages}`}
         </h1>
         <Link href="/" className="clear-filter-btn">
           Ver Todas as Editorias
@@ -142,19 +169,23 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
 
       <div className="home-layout fade-in">
         <div className="main-feed-column">
-          {!featured ? (
+          {categoryNoticias.length === 0 ? (
             <div className="error-state">
-              <h2 className="error-title">Nenhuma Notícia Publicada Hoje</h2>
+              <h2 className="error-title">Nenhuma Notícia Encontrada</h2>
               <p className="error-message">
-                Ainda não há reportagens publicadas hoje na editoria{" "}
+                Ainda não há reportagens nesta página da editoria{" "}
                 <strong>{cat.name}</strong>. Confira nossas outras seções ou
                 volte em breve!
               </p>
             </div>
           ) : (
             <>
-              <FeaturedCard featured={featured} />
-              <AdSpace slot="intermediario" ads={ads.intermediario} />
+              {featured && (
+                <>
+                  <FeaturedCard featured={featured} />
+                  <AdSpace slot="intermediario" ads={ads.intermediario} />
+                </>
+              )}
               {remaining.length > 0 && (
                 <div className="news-feed-grid">
                   {remaining.map((noticia) => (
@@ -162,6 +193,12 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
                   ))}
                 </div>
               )}
+
+              <Pagination
+                currentPage={paginated.page}
+                totalPages={paginated.totalPages}
+                basePath={`/categoria/${cat.slug}`}
+              />
             </>
           )}
         </div>

@@ -3,7 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
-    formats: ["image/avif", "image/webp"],
+    // Serve diretamente do CDN do Supabase (imagens já otimizadas em WebP via sharp no scraper),
+    // evitando o limite da cota gratuita do Vercel Image Optimization (HTTP 402).
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: "https",

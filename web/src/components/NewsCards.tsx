@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { Noticia } from "@/lib/data";
 import {
-  canOptimizeImage,
   formatFriendlyDate,
   getCategoryColor,
   getValidNewsImage,
@@ -35,7 +34,7 @@ export function FeaturedCard({ featured, bullets = [] }: FeaturedCardProps) {
           fill
           priority
           sizes="(max-width: 992px) 100vw, 820px"
-          unoptimized={!canOptimizeImage(imgSrc)}
+          unoptimized
         />
       </div>
 
@@ -85,7 +84,7 @@ export function NewsCard({ noticia }: { noticia: Noticia }) {
           alt={noticia.title}
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 240px"
-          unoptimized={!canOptimizeImage(validImg)}
+          unoptimized
         />
       </Link>
       <div className="news-card-content">

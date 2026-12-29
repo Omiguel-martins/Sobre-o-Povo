@@ -13,7 +13,6 @@ import {
 import {
   DEFAULT_ABSOLUTE_LOGO,
   SITE_URL,
-  canOptimizeImage,
   formatFriendlyDate,
   getAbsoluteImageUrl,
   getCategoryColor,
@@ -339,7 +338,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                   height={675}
                   priority
                   sizes="(max-width: 992px) 100vw, 820px"
-                  unoptimized={!canOptimizeImage(heroImg)}
+                  unoptimized
                 />
                 <figcaption className="article-figcaption">
                   {figcaptionText}
